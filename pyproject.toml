@@ -1,0 +1,10 @@
+[project]
+name = "stockinspector"
+version = "0.1.0"
+description = "Export Yahoo Taiwan stock watchlist data to Excel."
+requires-python = ">=3.10"
+dependencies = [
+    "selenium>=4.23.0",
+    "pandas>=2.2.0",
+    "openpyxl>=3.1.0",
+]

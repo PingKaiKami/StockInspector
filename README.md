@@ -4,6 +4,8 @@
 
 ## 安裝
 
+需要 Python 3.10 或更新版本。
+
 ```powershell
 pip install -r requirements.txt
 ```
