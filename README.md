@@ -6,8 +6,29 @@
 
 需要 Python 3.10 或更新版本。
 
+先確認目前版本：
+
 ```powershell
-pip install -r requirements.txt
+python --version
+```
+
+如果尚未安裝 Python，或版本低於 3.10，可以用 Windows 內建的 `winget` 安裝。以下範例安裝 Python 3.12：
+
+```powershell
+winget install -e --id Python.Python.3.12
+```
+
+安裝後請重新開啟 PowerShell，再確認版本：
+
+```powershell
+python --version
+pip --version
+```
+
+接著安裝專案套件：
+
+```powershell
+python -m pip install -r requirements.txt
 ```
 
 如果 Selenium 第一次啟動瀏覽器時需要 driver，它會透過 Selenium Manager 自動處理。
