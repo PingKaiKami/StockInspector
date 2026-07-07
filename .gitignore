@@ -1,0 +1,9 @@
+.agents/
+.codex/
+.selenium_profile/
+.manual_browser_profile/
+outputs/
+logs/
+debug/
+__pycache__/
+*.pyc
