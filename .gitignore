@@ -7,3 +7,8 @@ logs/
 debug/
 __pycache__/
 *.pyc
+build/
+dist/
+.build-venv/
+*.spec
+.venv/

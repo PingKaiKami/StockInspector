@@ -1,162 +1,57 @@
 # StockInspector
 
-把 Yahoo 台股自選股頁面匯出成 Excel，使用 Selenium 登入與抓取動態頁面，再用 pandas / openpyxl 產生檔案。
+把台股自選股的收盤資料匯出成 Excel。資料來自臺灣證券交易所「基本市況報導網站」的公開報價，上市、上櫃、ETF 都支援，**不需要登入任何帳號**。
 
-## 安裝
+## 使用方式（一般使用者）
 
-需要 Python 3.10 或更新版本。
+1. 下載 `StockInspector.exe`，放在固定的位置（例如 `文件\StockInspector`）。不需要安裝 Python。
+2. 雙擊開啟。第一次執行時 Windows 可能會跳出「Windows 已保護您的電腦」，按「其他資訊 → 仍要執行」。
+3. 在上方輸入股票代號，按「加入」。可以一次貼上多個，例如 `2330 0050 6488`。
+4. 按「立即匯出」，Excel 會存到 `文件\StockInspector\`：
+   - `watchlist_YYYY-MM-DD.xlsx`：以資料日期命名，每天一份
+   - `latest_watchlist.xlsx`：每次都會覆蓋，打開它就是最新結果
+5. 想要每天自動匯出：勾選「每週一到五自動匯出」，預設 13:40（台股 13:30 收盤）。電腦當時沒開機的話，開機後會補跑。
 
-先確認目前版本：
+> 開啟自動匯出之後，如果把 exe 搬到別的資料夾，請重新勾選一次，排程才會指向新位置。
 
-```powershell
-python --version
-```
+## Excel 欄位
 
-如果尚未安裝 Python，或版本低於 3.10，可以用 Windows 內建的 `winget` 安裝。以下範例安裝 Python 3.12：
+日期、股名、股號、市場（上市/上櫃）、股價、漲跌、漲跌幅(%)、買進、賣出、開盤、昨收、最高、最低、成交量(張)、時間。漲的顯示紅色，跌的顯示綠色。
 
-```powershell
-winget install -e --id Python.Python.3.12
-```
+## 常見問題
 
-安裝後請重新開啟 PowerShell，再確認版本：
+- **假日或休市日匯出**：會拿到最近一個交易日的資料，檔名用的是資料日期，所以不會產生重複的檔案。
+- **`latest_watchlist.xlsx` 沒更新**：通常是因為它正被 Excel 開著。資料還是會存到當天的 `watchlist_日期.xlsx`，關掉 Excel 後再匯出一次就會更新。
+- **查不到某個代號**：請確認代號正確（例如 `2330`，不用加 `.TW`）。興櫃股票可能不在這個資料來源裡。
+- **設定與紀錄存在哪**：`%LOCALAPPDATA%\StockInspector\`（`settings.json`、`stockinspector.log`）。
 
-```powershell
-python --version
-pip --version
-```
+## 開發者
 
-接著安裝專案套件：
-
-```powershell
-python -m pip install -r requirements.txt
-```
-
-如果 Selenium 第一次啟動瀏覽器時需要 driver，它會透過 Selenium Manager 自動處理。
-
-## 第一次登入
+需要 Python 3.10 以上，建議用 [uv](https://docs.astral.sh/uv/)：
 
 ```powershell
-python main.py login
+uv venv --python 3.12 --python-preference only-managed
+uv pip install -r requirements.txt
+.venv\Scripts\python.exe main.py            # 開啟視窗
+.venv\Scripts\python.exe main.py --export   # 不開視窗直接匯出（排程用）
+.venv\Scripts\python.exe -m unittest        # 測試
 ```
 
-程式會開啟 Yahoo 自選股頁面。請手動完成 Yahoo 登入，看到自選股資料後回到終端機按 Enter。登入狀態會保存在：
-
-```text
-.selenium_profile/
-```
-
-之後自動抓取會沿用這份瀏覽器 session，不需要把帳號密碼寫進程式。
-
-## Google 顯示「目前無法登入帳戶」
-
-如果你用 Google 帳號登入 Yahoo，Google 可能會擋 Selenium 開出的瀏覽器，畫面會顯示「目前無法登入帳戶」或「這個瀏覽器或應用程式可能有安全疑慮」。這不是帳號密碼錯誤，而是 Google 對自動化瀏覽器的風控。
-
-建議改用 debug browser 流程：
+打包成單一執行檔：
 
 ```powershell
-.\open_debug_browser.ps1
+.\build.ps1
 ```
 
-它會開一個獨立的 Chrome 視窗。請在這個視窗手動登入 Yahoo / Google，直到看到自選股資料。
+產出 `dist\StockInspector.exe`。腳本會先跑測試，測試沒過就不打包。
 
-登入成功後，保留這個瀏覽器開著，另開一個 PowerShell 執行：
+程式結構：
 
-```powershell
-python main.py scrape --browser chrome --debugger-address 127.0.0.1:9222
-```
-
-如果要讓每日排程沿用同一份登入狀態，請先關閉這個 debug browser，再用它的 profile 執行抓取：
-
-```powershell
-python main.py scrape --browser chrome --profile-dir .manual_browser_profile/chrome
-```
-
-如果你想用 Edge：
-
-```powershell
-.\open_debug_browser.ps1 -Browser edge
-python main.py scrape --browser edge --debugger-address 127.0.0.1:9222
-python main.py scrape --browser edge --profile-dir .manual_browser_profile/edge
-```
-
-這個方式的重點是：登入動作由你在正常瀏覽器中完成，程式只負責讀取已登入後的自選股資料。
-
-## 手動匯出 Excel
-
-```powershell
-python main.py scrape
-```
-
-輸出檔案：
-
-```text
-outputs/watchlist_YYYY-MM-DD.xlsx
-outputs/latest_watchlist.xlsx
-```
-
-`latest_watchlist.xlsx` 每次執行都會覆蓋，適合直接打開看最新結果。
-
-如果抓取失敗，程式會把截圖與 HTML 存在：
-
-```text
-debug/
-```
-
-## 每日收盤後自動執行
-
-台股 13:30 收盤，建議排程在 13:40 執行。
-
-```powershell
-.\register_daily_task.ps1
-```
-
-如果你是用 debug browser 成功登入 Google / Yahoo，建議讓排程沿用 `.manual_browser_profile`：
-
-```powershell
-.\register_daily_task.ps1 -ProfileDir ".manual_browser_profile/chrome"
-```
-
-也可以指定時間：
-
-```powershell
-.\register_daily_task.ps1 -At "13:45"
-```
-
-如果要看等價的 `schtasks` 指令：
-
-```powershell
-python main.py task-command
-```
-
-## 欄位
-
-Excel 會輸出：
-
-- 日期
-- 股名
-- 股號
-- 股價
-- 漲跌
-- 漲跌幅(%)
-- 買進
-- 賣出
-- 開盤
-- 昨收
-- 最高
-- 最低
-- 成交量(張)
-- 時間(CST)
-
-## 常見狀況
-
-如果 Yahoo 要求重新登入，請再執行一次：
-
-```powershell
-python main.py login
-```
-
-若無頭模式抓不到資料，可以用可視化瀏覽器除錯：
-
-```powershell
-python main.py scrape --headed
-```
+| 檔案 | 用途 |
+| --- | --- |
+| `stockinspector/quotes.py` | 呼叫證交所 MIS 公開 API、解析報價 |
+| `stockinspector/excel.py` | 產生 Excel |
+| `stockinspector/export.py` | 匯出流程（視窗與排程共用），寫紀錄 |
+| `stockinspector/scheduler.py` | 註冊/取消 Windows 工作排程（不需系統管理員權限） |
+| `stockinspector/config.py` | 使用者設定 |
+| `stockinspector/gui.py` | tkinter 視窗介面 |
