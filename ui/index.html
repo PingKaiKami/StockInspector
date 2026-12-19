@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自選股</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="water.css">
+<link rel="stylesheet" href="note.css">
+</head>
+<body data-theme="water" data-page="list">
+<nav id="nav" aria-label="主選單">
+  <button type="button" data-go="list">自選股</button>
+  <button type="button" data-go="history">歷史檔案</button>
+  <button type="button" data-go="schedule">每日排程</button>
+  <button type="button" data-go="settings">設定</button>
+</nav>
+
+<div id="book">
+  <aside id="summary" aria-label="當日摘要"></aside>
+
+  <main>
+    <section data-view="list">
+      <header>
+        <h1>自選股</h1>
+        <span id="list-meta"></span>
+        <button type="button" id="back" hidden>回到最新</button>
+        <button type="button" id="refresh">重新抓取</button>
+        <button type="button" id="export" class="primary">匯出 Excel</button>
+      </header>
+      <div id="empty" hidden>
+        <h2>還沒有自選股資料</h2>
+        <p>先登入 Yahoo 股市。登入視窗開啟後，完成登入並看到自選股，再把那個視窗關掉，這裡就會自動開始抓取。</p>
+        <div class="row">
+          <button type="button" class="primary" data-login>登入 Yahoo</button>
+          <button type="button" id="demo">先看範例資料</button>
+        </div>
+      </div>
+      <div id="wrap" tabindex="0" aria-label="自選股表格"><table id="grid"></table></div>
+      <footer>
+        <span id="status" role="status"></span>
+        <button type="button" id="columns"></button>
+        <button type="button" id="copy" class="primary">複製</button>
+      </footer>
+    </section>
+
+    <section data-view="history" hidden>
+      <header><h1>歷史檔案</h1></header>
+      <p class="lead">每次抓取都會留下當天的資料，點日期就能查看。</p>
+      <ul id="files"></ul>
+    </section>
+
+    <section data-view="schedule" hidden>
+      <header><h1>每日排程</h1></header>
+      <p class="lead">台股 13:30 收盤，建議設在 13:40。時間到時電腦要開著，錯過的話會在下次開機後補抓。</p>
+      <p id="schedule-state" class="state"></p>
+      <form id="schedule-form" class="row">
+        <label for="at">每天</label>
+        <input id="at" type="time" value="13:40" required>
+        <button type="submit" class="primary" id="schedule-save">開啟排程</button>
+        <button type="button" id="schedule-off" hidden>關閉排程</button>
+      </form>
+    </section>
+
+    <section data-view="settings" hidden>
+      <header><h1>設定</h1></header>
+      <fieldset>
+        <legend>介面風格</legend>
+        <div class="themes">
+          <label><span class="thumb t-water"><i></i><i></i><i></i><i></i></span><input type="radio" name="theme" value="water"><b>靜水</b><small>側邊選單，完整表格</small></label>
+          <label><span class="thumb t-note"><i></i><i></i><i></i><i></i></span><input type="radio" name="theme" value="note"><b>投資手帳</b><small>左頁看摘要，右頁看表格</small></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>複製</legend>
+        <label class="line"><input type="checkbox" id="copy-headers"> 複製時連欄名一起複製</label>
+      </fieldset>
+      <fieldset>
+        <legend>抓取用的瀏覽器</legend>
+        <div class="row">
+          <label class="line"><input type="radio" name="browser" value="chrome"> Chrome</label>
+          <label class="line"><input type="radio" name="browser" value="edge"> Edge</label>
+        </div>
+        <p class="hint">兩個瀏覽器的登入狀態分開保存，更換後需要重新登入。</p>
+      </fieldset>
+      <fieldset>
+        <legend>Yahoo 帳號</legend>
+        <p class="hint">登入過期或想換帳號時使用。完成後把登入視窗關掉，就會自動重新抓取。</p>
+        <button type="button" data-login>登入 Yahoo</button>
+      </fieldset>
+    </section>
+  </main>
+</div>
+<div id="toast" role="alert" hidden><span></span><button type="button" data-login hidden>登入 Yahoo</button><button type="button" id="toast-close">關閉</button></div>
+<script src="app.js"></script>
+</body>
+</html>

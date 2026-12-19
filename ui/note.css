@@ -1,0 +1,43 @@
+/* 投資手帳：攤開的筆記本，左頁摘要、右頁內容，頁籤在右側 */
+[data-theme=note] {
+  --font: 18px "LXGW WenKai TC", "DFKai-SB", "Microsoft JhengHei", serif;
+  --ink: #24323a; --muted: #4d625c; --paper: #fbfdfc; --rule: #8fb3a5;
+  --accent: #36564d; --accent-deep: #243c35; --hover: #dcebe5; --focus: #d9a514;
+  --up: #c4323a; --dn: #17754f; --radius: 0;
+  background: #36564d; padding: 26px 0 26px 30px;
+}
+[data-theme=note] #nav { order: 2; width: 62px; flex: none; padding-top: 34px; display: flex; flex-direction: column; gap: 8px; }
+[data-theme=note] #nav button { writing-mode: vertical-rl; width: 44px; height: 118px; padding: 0; border: 0; background: #a9c6bb; color: #1f332d; letter-spacing: 2px; }
+[data-theme=note] #nav button:hover { background: #c9ddd5; }
+[data-theme=note] #nav button[aria-current] { width: 52px; background: #ffe76e; font-weight: 700; }
+[data-theme=note] #book {
+  background: linear-gradient(#d5e6df 1px, #0000 1px) 0 0/24px 24px,
+              linear-gradient(90deg, #d5e6df 1px, #0000 1px) 0 0/24px 24px, var(--paper);
+}
+[data-theme=note] #summary { width: 33%; max-width: 430px; flex: none; padding: 30px 46px 24px 40px; overflow: hidden auto;
+                             background: linear-gradient(90deg, #0000 calc(100% - 24px), #24323a26); }
+[data-theme=note] main { background: linear-gradient(90deg, #24323a26, #0000 24px); }
+[data-theme=note] section { padding: 30px 34px 18px 40px; }
+[data-theme=note] header { margin-bottom: 10px; }
+[data-theme=note] h1 { font-size: 28px; }
+[data-theme=note] button { padding: 6px 18px; }
+[data-theme=note] #files button { padding: 12px 8px; background: none; }
+[data-theme=note] #files button:hover { background: var(--hover); }
+[data-theme=note] th { font-size: 17px; font-weight: 700; padding: 10px 12px; border-bottom: 2px solid var(--ink); }
+[data-theme=note] thead th:hover { background: var(--hover); }
+[data-theme=note] td { height: 48px; padding: 0 12px; border-bottom: 1px solid var(--rule); font-size: 19px; }
+[data-theme=note] td.sel { background: #ffe76eb8; }
+[data-theme=note] thead th.sel { background: #ffec8c; }
+[data-theme=note] footer { padding-top: 14px; }
+
+#summary h2 { font-size: 40px; line-height: 1.2; white-space: nowrap; }
+#summary h2 + p { margin-bottom: 26px; }
+#summary .pick { border-left: 4px solid var(--accent); padding: 0 0 2px 16px; margin-bottom: 22px; line-height: 1.45; }
+#summary .pick b { display: block; font-size: 27px; line-height: 1.3; }
+#summary svg { display: block; width: 100%; height: 130px; margin-top: 8px; overflow: visible; }
+@media (max-width: 1240px) {
+  [data-theme=note] .meta-date { display: none; } /* 左頁已有日期 */
+  #summary h2 { font-size: 30px; }
+  [data-theme=note] #summary { padding-left: 28px; padding-right: 34px; }
+  [data-theme=note] section { padding-left: 28px; padding-right: 22px; }
+}

@@ -4,17 +4,24 @@ import argparse
 import datetime as dt
 import logging
 import re
+import subprocess
 import sys
+import time
+import webbrowser
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 from selenium import webdriver
-from selenium.common.exceptions import TimeoutException
+from selenium.common.exceptions import TimeoutException, WebDriverException
 from selenium.webdriver.chrome.options import Options as ChromeOptions
+from selenium.webdriver.chrome.service import Service as ChromeService
 from selenium.webdriver.common.by import By
 from selenium.webdriver.edge.options import Options as EdgeOptions
+from selenium.webdriver.edge.service import Service as EdgeService
 from selenium.webdriver.support.ui import WebDriverWait
+
+from viewer import write_viewer
 
 
 ROOT = Path(__file__).resolve().parent
@@ -22,6 +29,8 @@ DEFAULT_URL = "https://tw.stock.yahoo.com/portfolios/1"
 DEFAULT_BROWSER = "chrome"
 DEFAULT_CAPTURE_TIME = "13:40"
 DEFAULT_DEBUGGER_ADDRESS = "127.0.0.1:9222"
+SIGNED_OUT_TEXT = "登入開始建立自選股"
+SIGNED_OUT_GRACE_SECONDS = 8
 
 PROFILE_ROOT = ROOT / ".selenium_profile"
 OUTPUT_DIR = ROOT / "outputs"
@@ -72,16 +81,20 @@ return candidates;
 """
 
 
+class NotLoggedInError(RuntimeError):
+    """需要使用者重新登入 Yahoo。"""
+
+
 def setup_logging() -> None:
     LOG_DIR.mkdir(exist_ok=True)
     log_file = LOG_DIR / "stockinspector.log"
+    handlers: list[logging.Handler] = [logging.FileHandler(log_file, encoding="utf-8")]
+    if sys.stdout is not None:  # 用 pythonw 開啟 App 時沒有主控台
+        handlers.append(logging.StreamHandler(sys.stdout))
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(message)s",
-        handlers=[
-            logging.FileHandler(log_file, encoding="utf-8"),
-            logging.StreamHandler(sys.stdout),
-        ],
+        handlers=handlers,
     )
 
 
@@ -91,16 +104,18 @@ def build_driver(
     debugger_address: str | None = None,
     profile_dir: Path | None = None,
 ) -> webdriver.Remote:
+    # 從桌面 App 執行時，不要跳出 driver 的黑色主控台視窗。
+    popen_kw = {"creation_flags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
     if debugger_address:
         logging.info("連線到已開啟的 %s 瀏覽器: %s", browser, debugger_address)
         if browser == "edge":
             options = EdgeOptions()
             options.add_experimental_option("debuggerAddress", debugger_address)
-            return webdriver.Edge(options=options)
+            return webdriver.Edge(options=options, service=EdgeService(popen_kw=popen_kw))
 
         options = ChromeOptions()
         options.add_experimental_option("debuggerAddress", debugger_address)
-        return webdriver.Chrome(options=options)
+        return webdriver.Chrome(options=options, service=ChromeService(popen_kw=popen_kw))
 
     profile_dir = profile_dir or PROFILE_ROOT / browser
     profile_dir.mkdir(parents=True, exist_ok=True)
@@ -111,19 +126,24 @@ def build_driver(
         options.add_argument("--window-size=1440,1100")
         if not headed:
             options.add_argument("--headless=new")
-        return webdriver.Edge(options=options)
+        return webdriver.Edge(options=options, service=EdgeService(popen_kw=popen_kw))
 
     options = ChromeOptions()
     options.add_argument(f"--user-data-dir={profile_dir}")
     options.add_argument("--window-size=1440,1100")
     if not headed:
         options.add_argument("--headless=new")
-    return webdriver.Chrome(options=options)
+    return webdriver.Chrome(options=options, service=ChromeService(popen_kw=popen_kw))
 
 
 def is_login_page(driver: webdriver.Remote) -> bool:
     url = driver.current_url.lower()
     return "login.yahoo" in url or "api.login.yahoo" in url
+
+
+def is_signed_out_page(driver: webdriver.Remote) -> bool:
+    """未登入時 Yahoo 不一定會轉址，而是在原網址顯示登入介紹頁。"""
+    return SIGNED_OUT_TEXT in (driver.find_element(By.TAG_NAME, "body").text or "")
 
 
 def command_login(args: argparse.Namespace) -> None:
@@ -163,6 +183,19 @@ def command_scrape(args: argparse.Namespace) -> None:
     logging.info("已輸出 %s 筆自選股資料", len(df))
     logging.info("每日檔案: %s", dated_path)
     logging.info("最新檔案: %s", latest_path)
+
+
+def command_view(args: argparse.Namespace) -> None:
+    source = args.file.resolve()
+    if not source.is_file():
+        raise SystemExit(f"找不到 {source}，請先執行 `python main.py scrape`。")
+
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    html_path = OUTPUT_DIR / f"{source.stem}.html"
+    count = write_viewer(source, html_path)
+    logging.info("已產生 %s 筆資料的表格檢視: %s", count, html_path)
+    if not args.no_open:
+        webbrowser.open(html_path.as_uri())
 
 
 def command_task_command(args: argparse.Namespace) -> None:
@@ -231,16 +264,29 @@ def wait_for_watchlist(driver: webdriver.Remote, timeout: int) -> None:
     wait.until(lambda d: d.execute_script("return document.readyState") == "complete")
 
     if is_login_page(driver):
-        raise RuntimeError("目前被導到 Yahoo 登入頁，請先執行 `python main.py login`。")
+        raise NotLoggedInError("目前被導到 Yahoo 登入頁，請先執行 `python main.py login`。")
+
+    signed_out_since: float | None = None
+
+    def watchlist_loaded(d: webdriver.Remote) -> bool:
+        nonlocal signed_out_since
+        text = d.find_element(By.TAG_NAME, "body").text or ""
+        if CODE_RE.search(text):
+            return True
+        # 登入介紹頁可能在載入時短暫出現，持續一段時間才視為未登入。
+        if SIGNED_OUT_TEXT not in text:
+            signed_out_since = None
+        elif signed_out_since is None:
+            signed_out_since = time.monotonic()
+        elif time.monotonic() - signed_out_since >= SIGNED_OUT_GRACE_SECONDS:
+            raise NotLoggedInError("尚未登入或登入狀態已失效，請重新執行 `python main.py login`。")
+        return False
 
     try:
-        wait.until(
-            lambda d: CODE_RE.search(d.find_element(By.TAG_NAME, "body").text or "")
-            is not None
-        )
+        wait.until(watchlist_loaded)
     except TimeoutException as exc:
-        if is_login_page(driver):
-            raise RuntimeError("登入狀態已失效，請重新執行 `python main.py login`。") from exc
+        if is_login_page(driver) or is_signed_out_page(driver):
+            raise NotLoggedInError("尚未登入或登入狀態已失效，請重新執行 `python main.py login`。") from exc
         raise RuntimeError("等待自選股資料載入逾時。") from exc
 
 
@@ -285,12 +331,15 @@ def parse_row_text(text: str) -> dict[str, Any] | None:
         return None
 
     price, change, change_pct, bid, ask, open_, previous_close, high, low, volume, quote_time = values[:11]
+    change_value, pct_value = resolve_signs(
+        to_float(price), to_float(previous_close), to_float(change), to_float(change_pct)
+    )
     return {
         "股名": name,
         "股號": code,
         "股價": to_float(price),
-        "漲跌": to_float(change),
-        "漲跌幅(%)": to_float(change_pct),
+        "漲跌": change_value,
+        "漲跌幅(%)": pct_value,
         "買進": to_float(bid),
         "賣出": to_float(ask),
         "開盤": to_float(open_),
@@ -300,6 +349,21 @@ def parse_row_text(text: str) -> dict[str, Any] | None:
         "成交量(張)": to_int(volume),
         "時間(CST)": quote_time,
     }
+
+
+def resolve_signs(
+    price: float | None,
+    previous_close: float | None,
+    change: float | None,
+    change_pct: float | None,
+) -> tuple[float | None, float | None]:
+    """補回下跌的負號：Yahoo 可能只用顏色或圖示表示，文字裡沒有符號。"""
+    if change is not None and change > 0 and price is not None and previous_close is not None:
+        if abs((previous_close - price) - change) < 0.005:
+            change = -change
+    if change is not None and change < 0 and change_pct is not None:
+        change_pct = -abs(change_pct)
+    return change, change_pct
 
 
 def normalize_text(value: str) -> str:
@@ -420,6 +484,18 @@ def parse_args() -> argparse.Namespace:
     )
     scrape_parser.add_argument("--headed", action="store_true", help="顯示瀏覽器視窗，方便除錯")
 
+    view_parser = subparsers.add_parser(
+        "view",
+        help="在瀏覽器開啟表格，可用滑鼠選取並複製整欄",
+    )
+    view_parser.add_argument(
+        "--file",
+        type=Path,
+        default=OUTPUT_DIR / "latest_watchlist.xlsx",
+        help="要檢視的 Excel 檔，預設為最新一次匯出",
+    )
+    view_parser.add_argument("--no-open", action="store_true", help="只產生 HTML，不開啟瀏覽器")
+
     task_parser = subparsers.add_parser(
         "task-command",
         parents=[common],
@@ -439,6 +515,8 @@ def main() -> None:
         command_login(args)
     elif args.command == "scrape":
         command_scrape(args)
+    elif args.command == "view":
+        command_view(args)
     elif args.command == "task-command":
         command_task_command(args)
     else:

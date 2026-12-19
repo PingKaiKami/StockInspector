@@ -33,6 +33,25 @@ python -m pip install -r requirements.txt
 
 如果 Selenium 第一次啟動瀏覽器時需要 driver，它會透過 Selenium Manager 自動處理。
 
+## 桌面 App
+
+雙擊 `開啟自選股.bat`，或執行：
+
+```powershell
+python app.py
+```
+
+第一次使用時按「登入 Yahoo」，在跳出的瀏覽器完成登入並看到自選股後，關閉那個視窗，App 就會自動抓取。這個視窗是一般的瀏覽器，不是由 Selenium 開啟。
+
+- **自選股**：點欄名選取整欄，拖曳或按住 Shift 可選多欄，`Ctrl+C` 複製後可貼到 Excel
+- **歷史檔案**：查看之前每天的資料
+- **每日排程**：設定每天自動抓取的時間
+- **設定**：切換介面風格（靜水／投資手帳）、複製時是否包含欄名、抓取用的瀏覽器
+
+設定存在 `settings.json`。介面字體由 Google Fonts 載入，離線時會改用 Windows 內建字體。
+
+以下是命令列用法，兩者共用同一份登入狀態與輸出檔案。
+
 ## 第一次登入
 
 ```powershell
@@ -100,6 +119,27 @@ outputs/latest_watchlist.xlsx
 
 ```text
 debug/
+```
+
+## 用滑鼠選取並複製整欄
+
+```powershell
+python main.py view
+```
+
+會把最新一次匯出的資料開成瀏覽器表格（`outputs/latest_watchlist.html`）：
+
+- 點欄名：選取整欄；在欄名上拖曳或按住 Shift 再點：選取連續多欄
+- 點列號：選取整列；在儲存格上拖曳：選取範圍
+- `Ctrl+A` 全選，`Esc` 取消選取
+- `Ctrl+C` 或「複製」按鈕：複製後可直接貼到 Excel
+
+預設只複製資料，要連欄名一起複製請勾選「複製時包含欄名」。
+
+要看其他日期的檔案：
+
+```powershell
+python main.py view --file outputs/watchlist_2026-01-02.xlsx
 ```
 
 ## 每日收盤後自動執行

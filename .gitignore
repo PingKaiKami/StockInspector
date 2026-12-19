@@ -7,3 +7,5 @@ logs/
 debug/
 __pycache__/
 *.pyc
+settings.json
+.webview/

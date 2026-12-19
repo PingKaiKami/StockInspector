@@ -1,0 +1,26 @@
+/* 靜水：側邊選單＋完整表格 */
+[data-theme=water] {
+  --font: 15px "IBM Plex Sans", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  --ink: #16282c; --muted: #56696d; --paper: #fff; --rule: #e0e8e9;
+  --accent: #0b6b75; --accent-deep: #07525a; --hover: #dcf0f1; --focus: #5fb3bc;
+  --up: #c22f35; --dn: #12805a; --radius: 4px;
+  background: var(--paper);
+}
+[data-theme=water] #nav { width: 200px; flex: none; background: #e6eff0; padding: 20px 12px; display: flex; flex-direction: column; gap: 4px; }
+[data-theme=water] #nav button { border: 0; background: none; text-align: left; padding: 11px 14px; color: #3f5458; font-weight: 500; }
+[data-theme=water] #nav button:hover { background: #d5e4e6; }
+[data-theme=water] #nav button[aria-current] { background: var(--accent); color: #fff; }
+[data-theme=water] #summary { display: none; }
+[data-theme=water] section { padding: 24px 32px 0; }
+[data-theme=water] header { margin-bottom: 16px; }
+[data-theme=water] h1 { font-size: 28px; font-weight: 700; }
+[data-theme=water] th { font-weight: 500; font-size: 14px; color: var(--muted); padding: 10px 12px; border-bottom: 1px solid #9db3b6; }
+[data-theme=water] thead th:hover { background: var(--hover); }
+[data-theme=water] td { height: 48px; padding: 0 12px; border-bottom: 1px solid var(--rule); }
+[data-theme=water] td:first-child { font-weight: 500; }
+[data-theme=water] td.sel { background: #dcf0f1; }
+[data-theme=water] td.sel-l { box-shadow: inset 2px 0 var(--accent); }
+[data-theme=water] td.sel-r { box-shadow: inset -2px 0 var(--accent); }
+[data-theme=water] td.sel-l.sel-r { box-shadow: inset 2px 0 var(--accent), inset -2px 0 var(--accent); }
+[data-theme=water] thead th.sel { background: var(--accent); color: #fff; }
+[data-theme=water] footer { margin: 0 -32px; padding: 9px 32px; border-top: 1px solid #d3dfe0; }
